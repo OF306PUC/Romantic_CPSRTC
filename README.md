@@ -4,6 +4,10 @@ Código, configuración y manuales del estimador de sedación del proyecto Fonde
 
 El estimador es una Raspberry Pi 4 con pantalla táctil que se instala junto a la cama. Cada segundo lee el ventilador, el monitor de signos vitales y el BIS del paciente, entrega 23 entradas a un modelo de inferencia y muestra el nivel de sedación en un semáforo: Profunda, Intermedia o Agitada.
 
+<p align="center">
+  <img src="docs/figuras/estimador.png" alt="Estimador de sedación: pantalla táctil y puertos de conexión" width="420">
+</p>
+
 Equipos compatibles: ventilador Maquet Servo-i, monitor Philips IntelliVue MX450, MX500 o MX700, y BIS Vista o BIS Advance.
 
 > **Importante:** el estimador funciona hoy con un modelo simulado (*dummy*): el nivel que muestra el semáforo no refleja el estado del paciente. No use el estimador en pacientes hasta que el equipo ROMANTIC conecte y valide su modelo.
@@ -34,7 +38,7 @@ Para ir directo a un tema:
 | Carpeta o archivo | Contenido |
 |---|---|
 | **[`docs/manuales/`](docs/manuales)** | **Los tres manuales, en PDF** |
-| [`docs/figuras/`](docs/figuras) | Diagramas del sistema, en PNG |
+| [`docs/figuras/`](docs/figuras) | Diagramas del sistema y foto del estimador, en PNG |
 | [`src/`](src) | Código fuente |
 | [`modelo/`](modelo) | Modelo de prueba (`.joblib`) y el script que lo genera. Aquí va el modelo del equipo ROMANTIC |
 | [`config.yaml`](config.yaml) | Equipos, variables, tópicos MQTT, ventanas y cadencias |
