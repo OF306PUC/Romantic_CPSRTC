@@ -1,0 +1,27 @@
+# Dependencias de los servicios de adquisición (ventilador, monitor, EEG
+# y el buffer/modelo). Deliberadamente NO es el requirements.txt de la
+# raíz: ese trae además matplotlib, pandas y PySide6 (desarrollo), que
+# acá no hacen falta -- instalarlas haría la imagen más pesada y lenta
+# de construir en la Raspberry.
+#
+# servo_i.py e intellivue.py usan solo la stdlib, más paho-mqtt/PyYAML.
+# bis.py (EEG) agrega pyserial para la comunicación por RS-232.
+paho-mqtt==2.1.0      # publicación MQTT (src/mqtt_pub.py)
+PyYAML==6.0.3         # lectura de config.yaml
+pyserial==3.5         # puerto serial del BIS real (src/eeg/bis.py, BISReal)
+numpy==2.2.6
+mne
+ordpy
+scipy==1.15.3         # ya lo necesitaba mne de forma transitiva; se deja explícito
+                       # porque scikit-learn (abajo) también lo requiere directamente.
+
+# Para ejecutar_modelo_inferencia() en src/buffer/buffer.py (carga y
+# corre el .joblib con el modelo -- hoy, el de prueba de
+# modelo/entrenar_modelo_prueba.py). Si el modelo real necesita otra versión de
+# scipy/scikit-learn/joblib, o alguna librería adicional propia del
+# modelo, agrégala/ajústala aquí: esta imagen es la única que usan
+# gestor, registro y buffer, así que cualquier dependencia que el
+# modelo real necesite para cargar y predecir tiene que quedar en este
+# archivo (ver también Manual de integración del modelo, Sección 4).
+scikit-learn==1.6.1
+joblib==1.4.2

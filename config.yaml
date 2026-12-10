@@ -1,0 +1,228 @@
+# =============================================================================
+# Device configuration
+# -----------------------------------------------------------------------------
+# For each device:
+#   display_name      Human-readable device name
+#   sampling_rate_hz  Sampling frequency (Hz)
+#   sample_data       Path to a sample file (null if none yet)
+#   topic             MQTT topic this device publishes to
+#   variables         Map of ORIGINAL column name -> settings
+#       name          New (renamed) column name used in the pipeline
+#       unit          Unit of measure
+#       description   Short description
+# =============================================================================
+
+mqtt:
+  host: 127.0.0.1
+  port: 1883
+  username: null
+  password: null
+
+# Registro de eventos (predicciones del modelo). Lo escribe un
+# solo servicio, src/registro/registro.py; los demás le publican por MQTT
+# en <topic>/<origen> (ver src/eventos.py).
+registro:
+  topic: registro
+  db: db/registro.db     # relativo a la raíz del repo
+  max_mb: 100             # al pasarlo se borran los eventos más antiguos
+
+# Buffer de 10 segundos (src/buffer/buffer.py): cadencia del primer
+# nivel de agregacion (ventana/features/alarmas de equipo y EEG).
+# periodo_s tambien lo lee la pantalla (TOLERANCIA_ALARMA_S de la linea
+# de tiempo, ver curva_niveles.py) para no asumir ~1 Hz si esto cambia.
+# Los flags de linea de comando de buffer.py (--ventana, --periodo)
+# pisan estos valores.
+#
+# OJO con periodo_s < ventana_s (el caso por defecto): cada ciclo de
+# EEG se calcula sobre una ventana deslizante que se solapa con la del
+# ciclo anterior (comparten hasta ventana_s - periodo_s segundos de
+# señal cruda), no son épocas independientes entre sí -- lo mismo
+# aplica a lo que acumula despues el segundo buffer (ver `modelo:`
+# mas abajo). Si se quiere que cada época de EEG sea independiente de
+# la anterior (igual que las épocas no solapadas con las que se
+# entrenó el modelo), hay que igualar periodo_s a ventana_s.
+buffer:
+  periodo_s: 1
+  ventana_s: 10
+
+# Segundo buffer (src/buffer/buffer.py): agrega el vector de 23 features
+# del modelo sobre una ventana mas larga que la de 10 s, con la cadencia
+# y el protocolo de NaN que elija cada despliegue. periodo_s tambien lo
+# lee la pantalla (VENTANA_SIN_DATOS_S, TOLERANCIA_S de la linea de
+# tiempo) para no asumir ~1 Hz si esto cambia. Los flags de linea de
+# comando de buffer.py (--ventana-modelo, --periodo-modelo,
+# --protocolo-nan, --umbral-validos) pisan estos valores.
+modelo:
+  ventana_s: 1          # 1 = sin agregacion real, replica el comportamiento sin este buffer
+  periodo_s: 1          # cada cuanto se llama al modelo (y se publican prediccion y advertencias del modelo)
+  protocolo_nan: umbral # estricta | nanmean | umbral
+  umbral_validos: 0.5   # solo con protocolo_nan: umbral -- fraccion minima de datos validos
+
+# Pantalla (src/pantalla/gui/pantallas/principal.py). A diferencia de
+# buffer:/modelo:, esto no es una cadencia de adquisicion/calculo: es
+# una regla de cuando la pantalla deja de confiar en la ultima
+# prediccion valida y pasa a la pantalla gris "Sin datos".
+pantalla:
+  # Segundos sin ninguna prediccion valida antes de pasar a "Sin datos"
+  # (gris, en el semaforo y en la linea de tiempo del Historico).
+  # Si se alarga modelo: periodo_s mas alla de la mitad de este valor,
+  # la pantalla usa 2x esa cadencia en vez de este numero, para no
+  # mostrar "Sin datos" con el pipeline funcionando bien a esa cadencia
+  # mas lenta (ver VENTANA_SIN_DATOS_S en principal.py).
+  ventana_sin_datos_s: 300
+
+
+devices:
+
+  # ---------------------------------------------------------------------------
+  # Mismo protocolo/driver (src/eeg/bis.py), pero son dos equipos.
+  bis_vista:
+    display_name: BIS Vista
+    sampling_rate_hz: 128
+    sample_data: sample_data/bis.csv
+    topic: data/eeg
+    variables:
+      ch1:
+        name: bis_eeg_ch1
+        unit: uV
+        description: Canal EEG 1
+      ch2:
+        name: bis_eeg_ch2
+        unit: uV
+        description: Canal EEG 2
+
+  bis_advance:
+    display_name: BIS Advance
+    sampling_rate_hz: 128
+    sample_data: sample_data/bis.csv
+    topic: data/eeg
+    variables:
+      ch1:
+        name: bis_eeg_ch1
+        unit: uV
+        description: Canal EEG 1
+      ch2:
+        name: bis_eeg_ch2
+        unit: uV
+        description: Canal EEG 2
+
+  # ---------------------------------------------------------------------------
+  # NOTE: no sample data yet -- verify the original column names once a
+  # sample export is available.
+  # Equipo real: CIE en modo BASIC por RS-232. Canales y escalas en
+  # CANALES_CIE de src/ventiladores/servo_i.py (tabla 4.9.1 de manual.pdf).
+  servo_i:
+    display_name: Maquet Servo-i
+    sampling_rate_hz: 1
+    sample_data: null
+    topic: data/ventilador
+    variables:
+      Measured Breath Frequency:
+        name: fr
+        unit: breaths/min
+        description: Frecuencia respiratoria medida
+      Expiratory Tidal Volume:
+        name: vent_vte
+        unit: mL
+        description: Volumen tidal espirado
+      Inspiratory Tidal Volume:
+        name: vent_vti
+        unit: mL
+        description: Volumen tidal inspirado
+      Inspiratory Minute Volume:
+        name: vent_mvi
+        unit: L/min
+        description: Volumen minuto inspirado
+      Expiratory Minute Volume:
+        name: vent_mve
+        unit: L/min
+        description: Volumen minuto espirado
+      Peak Pressure:
+        name: vent_ppeak
+        unit: cmH2O
+        description: Presión pico de vía aérea
+      Mean Airway Pressure:
+        name: vent_pmean
+        unit: cmH2O
+        description: Presión media de vía aérea
+      Pause Pressure:
+        name: vent_pplat
+        unit: cmH2O
+        description: Presión plateau / pausa inspiratoria
+      End Expiratory Pressure:
+        name: vent_peep
+        unit: cmH2O
+        description: Presión positiva al final de la espiración (PEEP)
+      O2 Concentration:
+        name: vent_fio2
+        unit: "%"
+        description: Concentración de oxígeno inspirado (FiO2)
+
+  # ---------------------------------------------------------------------------
+  intellivue:
+    display_name: Philips IntelliVue MX700 / MX450 / MX500
+    sampling_rate_hz: 1
+    sample_data: sample_data/phillips_intellivue.csv
+    topic: data/monitor
+    variables:
+      NOM_TEMP:
+        name: mon_temp
+        unit: degC
+        description: Temperatura
+      NOM_PULS_OXIM_SAT_O2:
+        name: sato2
+        unit: "%"
+        description: Saturación de oxígeno (SpO2)
+      NOM_PLETH_PULS_RATE:
+        name: mon_pulse_rate
+        unit: bpm
+        description: Frecuencia de pulso (pletismografía)
+      NOM_PULS_OXIM_PERF_REL:
+        name: mon_perf_index
+        unit: null
+        description: Índice de perfusión relativa (oximetría)
+      NOM_ECG_CARD_BEAT_RATE:
+        name: fc
+        unit: bpm
+        description: Frecuencia cardíaca (ECG)
+      NOM_RESP_RATE:
+        name: mon_rr
+        unit: breaths/min
+        description: Frecuencia respiratoria
+      NOM_PRESS_BLD_NONINV_SYS:
+        name: pas
+        unit: mmHg
+        description: Presión arterial no invasiva sistólica
+      NOM_PRESS_BLD_NONINV_DIA:
+        name: pad
+        unit: mmHg
+        description: Presión arterial no invasiva diastólica
+      NOM_PRESS_BLD_NONINV_MEAN:
+        name: mon_nibp_mean
+        unit: mmHg
+        description: Presión arterial no invasiva media
+
+  # ---------------------------------------------------------------------------
+  # No es telemetría continua: es un evento puntual (el operador confirma
+  # edad/sexo/IMC en la pantalla una vez al iniciar el monitoreo, y rara
+  # vez después). Se publica con retain=True para que cualquier suscriptor
+  # que se conecte después reciba el último valor sin tener que esperar a
+  # que alguien vuelva a tocar la pantalla. Ver src/pantalla/gui/estado_mqtt.py.
+  demografico:
+    display_name: Datos del paciente (pantalla táctil)
+    sampling_rate_hz: null
+    sample_data: null
+    topic: data/demografica
+    variables:
+      edad:
+        name: edad
+        unit: años
+        description: Edad del paciente
+      sexo:
+        name: sexo
+        unit: null
+        description: "Sexo biológico (Masculino/Femenino), elegido entre opciones prescritas en la pantalla"
+      imc:
+        name: imc
+        unit: kg/m2
+        description: Índice de masa corporal

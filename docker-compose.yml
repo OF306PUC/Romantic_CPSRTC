@@ -1,0 +1,218 @@
+# Stack completo del proyecto Romantic: broker MQTT + el gestor de
+# equipos (detecta y adquiere ventilador, monitor y EEG, un hilo por
+# equipo) + el registro de eventos + el buffer/modelo + la pantalla.
+#
+#   docker compose up -d --build        levantar todo
+#   docker compose logs -f gestor       ver un servicio
+#   docker compose down                 bajar todo
+#
+# Para levantar SOLO el broker (con los scripts de Python corriendo en el
+# host, no en contenedores):
+#   docker compose up -d mqtt
+#
+# PLATAFORMA: las imágenes se construyen y corren como linux/arm64, que
+# es la Raspberry Pi 4 con SO de 64 bits. Si el Pi tiene Raspberry Pi OS
+# de 32 bits, cambiar los `platform:` a linux/arm/v7; para un x86
+# cualquiera, a linux/amd64. En un Mac con Apple Silicon arm64 es nativo,
+# así que no hay emulación ni build lento.
+#
+name: romantic
+
+services:
+
+  # ---------------------------------------------------------------------
+  mqtt:
+    image: eclipse-mosquitto:2.0
+    platform: linux/arm64
+    container_name: romantic-mqtt
+    restart: unless-stopped
+    # Sin este archivo Mosquitto 2.0 arranca en "local only mode" y rechaza
+    # a los demás contenedores (y al host): el buffer queda sin datos.
+    # El "chown: ... Read-only file system" al arrancar es inofensivo.
+    volumes:
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./docker/mosquitto/data:/mosquitto/data
+    ports:
+      # OJO: en todas las interfaces, y el broker acepta anónimos (ver
+      # "Seguridad" en docker/README.md).
+      - "1883:1883"
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "localhost", "-t", "healthcheck", "-m", "ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # ---------------------------------------------------------------------
+  gestor:
+    build:
+      context: .                    # la raíz: el Dockerfile copia src/, config.yaml y sample_data/eeg_escenarios*
+      dockerfile: docker/Dockerfile
+      platforms:
+        - linux/arm64
+    image: romantic-adquisicion
+    platform: linux/arm64
+    container_name: romantic-gestor
+    # Único servicio de adquisición. Espera la selección en
+    # comando/seleccion_equipos (retenida), busca cada equipo y lanza un
+    # hilo por rol que publica en data/<rol>. El estado de cada rol queda
+    # en equipos/configuracion (retain=True) y, cada 1 s, 1/0 en
+    # estatus/equipos. Un equipo que falla se reconecta dentro del mismo
+    # proceso, sin reiniciar el contenedor.
+    restart: unless-stopped
+    depends_on:
+      mqtt:
+        condition: service_healthy
+    # Red del host: el Data Export del IntelliVue (UDP 24105) no asocia a
+    # través del NAT de la red bridge (el monitor responde "puerto
+    # cerrado"), y el broadcast del Connect Indication (UDP 24005) no
+    # llega al bridge. Por eso el broker se alcanza en localhost (el
+    # servicio mqtt publica el 1883 en el host).
+    network_mode: host
+    environment:
+      MQTT_HOST: localhost
+      MQTT_PORT: "1883"
+    # Busca los equipos reales. Para probar sin hardware, agregar
+    # "--simular" al final. Ver src/gestor/gestor.py.
+    command: ["python", "src/gestor/gestor.py"]
+    # Equipos reales (solo en la Raspberry; Docker Desktop del Mac no pasa
+    # USB). Se monta todo /dev porque el gestor no sabe de antemano en qué
+    # puerto va a estar cada equipo, y `device_cgroup_rules` limita el
+    # acceso a los seriales USB (188 = ttyUSB*, 166 = ttyACM*). group_add:
+    # el grupo dueño de los puertos
+    # en el host (`stat -c %g /dev/ttyUSB0`, dialout = 20 en Raspberry Pi OS).
+    # En esta Raspberry los adaptadores FTDI quedan root:plugdev (46), no
+    # dialout: sin el 46 el contenedor solo los abre por la ACL "uaccess"
+    # del usuario con sesión de escritorio, que desaparece sin login.
+    volumes:
+      - /dev:/dev
+      # IP del IntelliVue: el lease que le dio el DHCP de eth0. Se monta
+      # el archivo (644) y no la carpeta (700 root), así el usuario sin
+      # root del contenedor lo puede leer.
+      - /var/lib/NetworkManager/dnsmasq-eth0.leases:/var/lib/NetworkManager/dnsmasq-eth0.leases:ro
+    device_cgroup_rules:
+      - "c 188:* rmw"
+      - "c 166:* rmw"
+    group_add:
+      - "20"
+      - "46"
+    # El monitor IntelliVue va por LAN y su IP se busca sola. Para fijarla
+    # a mano (menú Network Status del monitor):
+    # command: ["python", "src/gestor/gestor.py", "--ip-monitor", "192.168.1.50"]
+    logging:
+      # Lleva los logs de los tres equipos: sin rotación el disco de la
+      # Raspberry se llena solo.
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---------------------------------------------------------------------
+  registro:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      platforms:
+        - linux/arm64
+    image: romantic-adquisicion
+    platform: linux/arm64
+    container_name: romantic-registro
+    restart: unless-stopped
+    depends_on:
+      mqtt:
+        condition: service_healthy
+    environment:
+      MQTT_HOST: mqtt
+      MQTT_PORT: "1883"
+    # Único escritor de la base de eventos: el buffer le publica las
+    # predicciones en registro/modelo (src/eventos.py). La base queda en
+    # ./db del host, así que sobrevive a recrear el contenedor y se puede
+    # leer con `sqlite3 db/registro.db`. Crear ./db antes del primer `up`
+    # (si lo crea Docker queda de root y el contenedor no puede escribir).
+    # Ver src/registro/registro.py.
+    volumes:
+      - ./db:/app/db
+    command: ["python", "src/registro/registro.py"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---------------------------------------------------------------------
+  buffer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      platforms:
+        - linux/arm64
+    image: romantic-adquisicion
+    platform: linux/arm64
+    container_name: romantic-buffer
+    restart: unless-stopped
+    depends_on:
+      mqtt:
+        condition: service_healthy
+    environment:
+      MQTT_HOST: mqtt
+      MQTT_PORT: "1883"
+    # Suscrito a data/#: guarda 10 s por variable y cada ciclo pasa la
+    # ventana al procesamiento y al modelo. La ventana y el período salen
+    # de config.yaml (sección `buffer:`): no pasarlos acá como flags,
+    # porque pisarían ese archivo. config.yaml va dentro de la imagen, así
+    # que un cambio necesita `docker compose up -d --build`. Si ventana_s
+    # supera 10, subir también --retencion. Ver src/buffer/buffer.py.
+    command: ["python", "src/buffer/buffer.py", "--retencion", "10"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---------------------------------------------------------------------
+  pantalla:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.pantalla
+      platforms:
+        - linux/arm64
+    image: romantic-pantalla
+    platform: linux/arm64
+    container_name: romantic-pantalla
+    # GUI del semáforo (src/pantalla/gui/), como cliente X11 del
+    # escritorio que ya corre en la Raspberry (DISPLAY=:0). Usa una
+    # imagen aparte de la de gestor/registro/buffer (PySide6 + X11 pesa
+    # harto más) -- ver docker/Dockerfile.pantalla y docker/README.md.
+    #
+    # El hostname del contenedor debe calzar con el de la Raspberry:
+    # las entradas de .Xauthority para conexiones locales ("unix:0")
+    # quedan asociadas al hostname de la maquina (ver "xauth list").
+    # Ajustar si el hostname real de alguna Raspberry del proyecto no
+    # es "romantic" (confirmar con el comando `hostname` en esa
+    # Raspberry).
+    hostname: romantic
+    restart: unless-stopped
+    depends_on:
+      mqtt:
+        condition: service_healthy
+    environment:
+      MQTT_HOST: mqtt
+      MQTT_PORT: "1883"
+      DISPLAY: ":0"
+      XAUTHORITY: /tmp/.Xauthority
+    volumes:
+      # Socket de X11: en lectura/escritura porque conectarse a un
+      # socket Unix requiere permiso de escritura sobre el archivo.
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      # Credencial del X11 que ya corre en el host (sesión de escritorio
+      # que arranca sola al encender). Ajustar la ruta si el usuario de
+      # la Raspberry no se llama "romantic".
+      - /home/romantic/.Xauthority:/tmp/.Xauthority:ro
+      # Lee db/registro.db directo (solo lectura, sin pasar por MQTT),
+      # igual que el servicio `registro` lo escribe.
+      - ./db:/app/db:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

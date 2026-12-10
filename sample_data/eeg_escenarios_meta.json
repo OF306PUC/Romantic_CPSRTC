@@ -1,0 +1,225 @@
+{
+  "fs_hz": 128.0,
+  "duracion_por_escenario_s": 300.0,
+  "bandas_hz": {
+    "Delta": [
+      0,
+      4
+    ],
+    "Theta": [
+      4,
+      7
+    ],
+    "Alpha": [
+      7,
+      13
+    ],
+    "Beta": [
+      15,
+      30
+    ]
+  },
+  "limites_tiempo_global_s": {
+    "original": 0.0,
+    "despierto": 300.0,
+    "moderado": 600.0,
+    "profundo": 900.0,
+    "artefactos": 1200.0
+  },
+  "ganancias_reponderacion": {
+    "despierto": {
+      "Delta": 0.35,
+      "Theta": 0.55,
+      "Alpha": 1.35,
+      "Beta": 2.6
+    },
+    "moderado": {
+      "Delta": 0.822,
+      "Theta": 0.79,
+      "Alpha": 1.176,
+      "Beta": 2.177
+    },
+    "profundo": {
+      "Delta": 1.08,
+      "Theta": 0.921,
+      "Alpha": 1.081,
+      "Beta": 1.947
+    }
+  },
+  "sef95_objetivo_hz": {
+    "despierto": "25-30",
+    "moderado": "15-20",
+    "profundo": "8-12"
+  },
+  "resumen_validacion": {
+    "original": {
+      "SEF95": 5.25,
+      "SEF90": 2.25,
+      "SEF50": 0.75,
+      "bandas_rel": {
+        "Delta": 2.2664,
+        "Theta": 0.2905,
+        "Alpha": 0.1131,
+        "Beta": 0.017
+      },
+      "amp_max_uV": 51.5,
+      "amp_std_uV": 9.8
+    },
+    "despierto": {
+      "SEF95": 28.0,
+      "SEF90": 22.75,
+      "SEF50": 5.5,
+      "bandas_rel": {
+        "Delta": 0.2984,
+        "Theta": 0.0961,
+        "Alpha": 0.2017,
+        "Beta": 0.1406
+      },
+      "amp_max_uV": 19.1,
+      "amp_std_uV": 4.61
+    },
+    "moderado": {
+      "SEF95": 17.5,
+      "SEF90": 9.75,
+      "SEF50": 0.75,
+      "bandas_rel": {
+        "Delta": 1.6268,
+        "Theta": 0.2164,
+        "Alpha": 0.162,
+        "Beta": 0.0986
+      },
+      "amp_max_uV": 30.9,
+      "amp_std_uV": 8.6
+    },
+    "profundo": {
+      "SEF95": 9.75,
+      "SEF90": 2.75,
+      "SEF50": 0.75,
+      "bandas_rel": {
+        "Delta": 2.8042,
+        "Theta": 0.3056,
+        "Alpha": 0.1405,
+        "Beta": 0.0789
+      },
+      "amp_max_uV": 38.9,
+      "amp_std_uV": 11.01
+    },
+    "artefactos": {
+      "SEF95": 3.25,
+      "SEF90": 3.25,
+      "SEF50": 3.0,
+      "bandas_rel": {
+        "Delta": 9.8691,
+        "Theta": 0.4397,
+        "Alpha": 0.1314,
+        "Beta": 0.0218
+      },
+      "amp_max_uV": 71.9,
+      "amp_std_uV": 18.17
+    }
+  },
+  "eventos_artefacto_ch1": [
+    {
+      "tipo": "peak_diff_gt_50uV",
+      "t_inicio_s": 15.0,
+      "t_fin_s": 15.016
+    },
+    {
+      "tipo": "flat_run_gt_300ms",
+      "t_inicio_s": 44.812,
+      "t_fin_s": 45.188
+    },
+    {
+      "tipo": "mean_abs_amp_gt_40uV",
+      "t_inicio_s": 70.0,
+      "t_fin_s": 80.0
+    },
+    {
+      "tipo": "peak_diff_gt_50uV",
+      "t_inicio_s": 105.0,
+      "t_fin_s": 105.016
+    },
+    {
+      "tipo": "flat_run_gt_300ms",
+      "t_inicio_s": 134.812,
+      "t_fin_s": 135.188
+    },
+    {
+      "tipo": "mean_abs_amp_gt_40uV",
+      "t_inicio_s": 160.0,
+      "t_fin_s": 170.0
+    },
+    {
+      "tipo": "peak_diff_gt_50uV",
+      "t_inicio_s": 195.0,
+      "t_fin_s": 195.016
+    },
+    {
+      "tipo": "flat_run_gt_300ms",
+      "t_inicio_s": 224.812,
+      "t_fin_s": 225.188
+    },
+    {
+      "tipo": "mean_abs_amp_gt_40uV",
+      "t_inicio_s": 250.0,
+      "t_fin_s": 260.0
+    },
+    {
+      "tipo": "peak_diff_gt_50uV",
+      "t_inicio_s": 285.0,
+      "t_fin_s": 285.016
+    }
+  ],
+  "eventos_artefacto_ch2": [
+    {
+      "tipo": "peak_diff_gt_50uV",
+      "t_inicio_s": 15.0,
+      "t_fin_s": 15.016
+    },
+    {
+      "tipo": "flat_run_gt_300ms",
+      "t_inicio_s": 44.812,
+      "t_fin_s": 45.188
+    },
+    {
+      "tipo": "mean_abs_amp_gt_40uV",
+      "t_inicio_s": 70.0,
+      "t_fin_s": 80.0
+    },
+    {
+      "tipo": "peak_diff_gt_50uV",
+      "t_inicio_s": 105.0,
+      "t_fin_s": 105.016
+    },
+    {
+      "tipo": "flat_run_gt_300ms",
+      "t_inicio_s": 134.812,
+      "t_fin_s": 135.188
+    },
+    {
+      "tipo": "mean_abs_amp_gt_40uV",
+      "t_inicio_s": 160.0,
+      "t_fin_s": 170.0
+    },
+    {
+      "tipo": "peak_diff_gt_50uV",
+      "t_inicio_s": 195.0,
+      "t_fin_s": 195.016
+    },
+    {
+      "tipo": "flat_run_gt_300ms",
+      "t_inicio_s": 224.812,
+      "t_fin_s": 225.188
+    },
+    {
+      "tipo": "mean_abs_amp_gt_40uV",
+      "t_inicio_s": 250.0,
+      "t_fin_s": 260.0
+    },
+    {
+      "tipo": "peak_diff_gt_50uV",
+      "t_inicio_s": 285.0,
+      "t_fin_s": 285.016
+    }
+  ]
+}

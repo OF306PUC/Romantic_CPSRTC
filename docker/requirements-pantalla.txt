@@ -1,0 +1,7 @@
+# Dependencias de la GUI (src/pantalla/gui/). Deliberadamente NO es el
+# requirements.txt de la raiz (ese trae numpy, scipy, mne y matplotlib,
+# que la GUI no usa en absoluto) ni el
+# requirements-adquisicion.txt (ese no trae PySide6).
+PySide6==6.8.1        # interfaz grafica (Qt, plugin de plataforma xcb/X11)
+paho-mqtt==2.1.0       # cliente MQTT (src/mqtt_pub.py)
+PyYAML==6.0.3          # lectura de config.yaml (src/mqtt_pub.py)

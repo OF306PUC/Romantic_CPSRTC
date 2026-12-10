@@ -1,0 +1,1 @@
+clear; sqlite3 -header -column db/registro.db "SELECT fecha, nivel, dispositivo, tipo, mensaje FROM eventos"
